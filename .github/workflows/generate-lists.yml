@@ -30,7 +30,7 @@ jobs:
     - name: Generate TXT and JSON files for all assets
       run: |
         mkdir data
-        python3 generate-address-list.py XBT ETH XMR LTC ZEC DASH BTG ETC BSV BCH XVG USDC USDT XRP TRX ARB BSC SOL -f JSON TXT -path ./data -sdn SDN_ADVANCED.XML
+        python3 generate-address-list.py XBT ETH XMR LTC ZEC DASH BTG ETC BSV BCH XVG USDC USDT XRP TRX ARB BSC SOL DOGE BNB -f JSON TXT -path ./data -sdn SDN_ADVANCED.XML
     - name: Commit files
       run: |
         git config --local user.email "45324+github-actions[bot]@users.noreply.github.com"
@@ -44,3 +44,8 @@ jobs:
       with:
         github_token: ${{ secrets.GITHUB_TOKEN }}
         branch: lists
+    - name: Check that every sanctioned asset is extracted
+      # Runs after the push, so the lists are still updated when OFAC adds an asset.
+      run: |
+        git checkout "$GITHUB_SHA" -- generate-address-list.py
+        python3 generate-address-list.py --check-coverage -sdn SDN_ADVANCED.XML

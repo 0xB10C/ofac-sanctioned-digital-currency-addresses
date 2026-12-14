@@ -4,6 +4,7 @@ import xml.etree.ElementTree as ET
 import argparse
 import pathlib
 import json
+import sys
 
 FEATURE_TYPE_TEXT = "Digital Currency Address - "
 NAMESPACE = {'sdn': 'https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/ADVANCED_XML'}
@@ -12,7 +13,7 @@ NAMESPACE = {'sdn': 'https://sanctionslistservice.ofac.treas.gov/api/Publication
 # Possible assets be seen by grepping the sdn_advanced.xml file for "Digital Currency Address".
 POSSIBLE_ASSETS = ["XBT", "ETH", "XMR", "LTC", "ZEC", "DASH", "BTG", "ETC",
                    "BSV", "BCH", "XVG", "USDT", "XRP", "ARB", "BSC", "USDC",
-                   "TRX", "SOL"]
+                   "TRX", "SOL", "DOGE", "BNB"]
 
 # List of implemented output formats
 OUTPUT_FORMATS = ["TXT", "JSON"]
@@ -29,6 +30,8 @@ def parse_arguments():
                         default=OUTPUT_FORMATS[0], help='the output file format of the address list (default: TXT)')
     parser.add_argument('-path', '--output-path', dest='outpath',  type=pathlib.Path, default=pathlib.Path(
         "./"), help='the path where the lists should be written to (default: current working directory ("./")')
+    parser.add_argument('--check-coverage', dest='check_coverage', action='store_true',
+                        help='only check that every asset with a digital currency address on the SDN list is in the list of possible assets, and exit with an error if one is not')
     return parser.parse_args()
 
 
@@ -46,6 +49,15 @@ def get_address_id(root, asset):
             feature_type_text(asset)))
     address_id = feature_type.attrib["ID"]
     return address_id
+
+
+def get_listed_assets(root):
+    """returns every asset that has a "Digital Currency Address - " FeatureType in the file"""
+    assets = list()
+    for feature_type in root.findall("sdn:ReferenceValueSets/sdn:FeatureTypeValues/*", NAMESPACE):
+        if feature_type.text and feature_type.text.startswith(FEATURE_TYPE_TEXT):
+            assets.append(feature_type.text[len(FEATURE_TYPE_TEXT):])
+    return assets
 
 
 def get_sanctioned_addresses(root, address_id):
@@ -92,6 +104,14 @@ def main():
         output_formats.append(args.format)
     else:
         output_formats = args.format
+
+    if args.check_coverage:
+        unknown_assets = [a for a in get_listed_assets(root) if a not in POSSIBLE_ASSETS]
+        if unknown_assets:
+            sys.exit("The SDN list has digital currency addresses for assets this tool does not "
+                     "extract yet: {}. Add them to POSSIBLE_ASSETS.".format(", ".join(unknown_assets)))
+        print("Every digital currency asset on the SDN list is covered.")
+        return
 
     for asset in assets:
         address_id = get_address_id(root, asset)
